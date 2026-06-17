@@ -1,0 +1,15 @@
+# Virtual environments
+venv/
+.env
+__pycache__/
+*.pyc
+
+# IDEs
+.vscode/
+.idea/
+
+# Data files (Kaggle datasets, etc.)
+*.csv
+
+# Logs and outputs
+*.log

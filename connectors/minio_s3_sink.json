@@ -1,0 +1,30 @@
+{
+  "name": "minio-s3-sink-pnr-v2",
+  "config": {
+    "connector.class": "io.confluent.connect.s3.S3SinkConnector",
+    "tasks.max": "1",
+    "topics.regex": "(pnr_records|passengers|flight_segments|tickets|payments|booking_events)",
+    "s3.region": "us-east-1",
+    "s3.bucket.name": "datalake",
+    "s3.part.size": "5242880",
+    "flush.size": "10",
+    "store.url": "http://minio:9000",
+    "storage.class": "io.confluent.connect.s3.storage.S3Storage",
+    "format.class": "io.confluent.connect.s3.format.json.JsonFormat",
+
+    "partitioner.class": "io.confluent.connect.storage.partitioner.TimeBasedPartitioner",
+    "path.format": "'year'=YYYY/'month'=MM/'day'=dd/'hour'=HH",
+    "partition.duration.ms": "3600000",
+    "locale": "en_US",
+    "timezone": "Asia/Ho_Chi_Minh",
+
+    "topics.dir": "topics",
+    "schema.compatibility": "NONE",
+    "aws.access.key.id": "minioadmin",
+    "aws.secret.access.key": "minioadmin",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false",
+    "key.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "key.converter.schemas.enable": "false"
+  }
+}

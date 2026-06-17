@@ -1,0 +1,25 @@
+{
+  "name": "sqlserver-source-pnr-v2",
+  "config": {
+    "connector.class": "io.debezium.connector.sqlserver.SqlServerConnector",
+    "tasks.max": "1",
+    "database.hostname": "sqlserver",
+    "database.port": "1433",
+    "database.user": "sa",
+    "database.password": "Password123!",
+    "database.names": "FlightBooking",
+    "topic.prefix": "pnrdb",
+    "database.encrypt": "false",
+    "table.include.list": "dbo.pnr_records,dbo.passengers,dbo.flight_segments,dbo.tickets,dbo.payments,dbo.booking_events",
+    "schema.history.internal.kafka.bootstrap.servers": "kafka:29092",
+    "schema.history.internal.kafka.topic": "schema-changes.flightbooking.v2",
+    "transforms": "unwrap,route",
+    "transforms.unwrap.type": "io.debezium.transforms.ExtractNewRecordState",
+    "transforms.unwrap.drop.tombstones": "false",
+    "transforms.unwrap.delete.handling.mode": "rewrite",
+    "transforms.unwrap.add.fields": "op,table,ts_ms",
+    "transforms.route.type": "org.apache.kafka.connect.transforms.RegexRouter",
+    "transforms.route.regex": "pnrdb\\.FlightBooking\\.dbo\\.(.*)",
+    "transforms.route.replacement": "$1"
+  }
+}

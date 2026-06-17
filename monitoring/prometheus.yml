@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Note: JMX exporters for Kafka and Connect are omitted for simplicity in this base configuration.
+  # If you enable PROMETHEUS_PORT in Kafka/Connect, you can add them here:
+  # - job_name: 'kafka'
+  #   static_configs:
+  #     - targets: ['kafka:9404']
+  # - job_name: 'kafka-connect'
+  #   static_configs:
+  #     - targets: ['connect:9404']

@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phiếu Thu Vé Điện Tử – {{ pnr }} – Vietnam Airlines</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --vna-blue: #003087;
+            --vna-gold: #c8a415;
+            --vna-blue-light: #0050b3;
+            --bg-color: #f0f4f8;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --ticket-bg: rgba(255, 255, 255, 0.95);
+            --border-color: #e2e8f0;
+        }
+
+        * { 
+            box-sizing: border-box; 
+            margin: 0; 
+            padding: 0; 
+        }
+
+        body {
+            font-family: 'Outfit', Arial, sans-serif;
+            background: linear-gradient(135deg, #e0eafc 0%, #cfdef3 100%);
+            color: var(--text-main);
+            padding: 30px 15px 60px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+        }
+
+        /* Background abstract shapes */
+        .bg-shape {
+            position: fixed;
+            border-radius: 50%;
+            z-index: -1;
+            filter: blur(80px);
+            opacity: 0.5;
+            animation: float 10s infinite alternate ease-in-out;
+        }
+        .shape1 {
+            width: 400px; height: 400px;
+            background: #93c5fd;
+            top: -100px; left: -100px;
+        }
+        .shape2 {
+            width: 500px; height: 500px;
+            background: #bae6fd;
+            bottom: -150px; right: -100px;
+            animation-delay: -5s;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0) scale(1); }
+            100% { transform: translateY(30px) scale(1.05); }
+        }
+
+        /* ── NAV BAR ── */
+        .nav-bar {
+            width: 100%;
+            max-width: 900px;
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            flex-wrap: wrap;
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(10px);
+            padding: 15px 25px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            animation: slideDown 0.6s ease-out;
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .nav-bar form { 
+            display: flex; 
+            gap: 12px; 
+            align-items: center;
+        }
+
+        .nav-bar input {
+            border: 2px solid transparent;
+            background: #ffffff;
+            border-radius: 8px;
+            padding: 10px 16px;
+            font-size: 14px;
+            font-family: inherit;
+            width: 200px;
+            outline: none;
+            transition: all 0.3s ease;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .nav-bar input:focus {
+            border-color: var(--vna-blue);
+            box-shadow: 0 0 0 3px rgba(0, 48, 135, 0.1);
+        }
+
+        .nav-bar button {
+            background: linear-gradient(135deg, var(--vna-blue), var(--vna-blue-light));
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: inherit;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0, 48, 135, 0.2);
+        }
+
+        .nav-bar button:hover { 
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 48, 135, 0.3);
+        }
+
+        .pnr-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            flex: 1;
+            justify-content: flex-end;
+        }
+
+        .pnr-link {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 13px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .pnr-link.active { 
+            background: var(--vna-blue); 
+            color: #fff; 
+            border-color: var(--vna-blue);
+            box-shadow: 0 2px 8px rgba(0, 48, 135, 0.2);
+        }
+
+        .pnr-link:hover:not(.active) { 
+            background: #f8fafc;
+            color: var(--vna-blue);
+            border-color: var(--vna-blue);
+        }
+
+        /* ── TICKET CARD ── */
+        .ticket-wrapper {
+            perspective: 1000px;
+            width: 100%;
+            max-width: 900px;
+            animation: fadeIn 0.8s ease-out 0.2s both;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px) rotateX(5deg); }
+            to { opacity: 1; transform: translateY(0) rotateX(0); }
+        }
+
+        .ticket {
+            background: var(--ticket-bg);
+            backdrop-filter: blur(16px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1), 
+                        inset 0 1px 0 rgba(255,255,255,0.6);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid rgba(255,255,255,0.4);
+            position: relative;
+        }
+
+        .ticket::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 6px;
+            background: linear-gradient(90deg, var(--vna-blue), var(--vna-gold), var(--vna-blue));
+            background-size: 200% 100%;
+            animation: gradientMove 3s ease infinite;
+        }
+
+        @keyframes gradientMove {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .ticket-body { padding: 40px; }
+
+        /* HEADER */
+        .header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 30px;
+        }
+
+        .logo-block { 
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .logo-vna {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--vna-blue);
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .logo-vna .gold { color: var(--vna-gold); }
+
+        .skyteam {
+            background: var(--vna-gold);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            padding: 4px 10px;
+            border-radius: 4px;
+            align-self: flex-start;
+            text-transform: uppercase;
+        }
+
+        .issue-block {
+            text-align: right;
+            font-size: 13px;
+            color: var(--text-muted);
+            line-height: 1.6;
+            background: #f8fafc;
+            padding: 12px 20px;
+            border-radius: 12px;
+            border: 1px dashed var(--border-color);
+        }
+
+        .issue-block .lbl { color: var(--text-main); font-weight: 600; }
+
+        /* PAX INFO */
+        .pax-container {
+            display: flex;
+            justify-content: space-between;
+            background: linear-gradient(to right, rgba(0,48,135,0.03), transparent);
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            border-left: 4px solid var(--vna-blue);
+        }
+
+        .pax-info {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .pax-info .lbl { 
+            font-size: 12px; 
+            text-transform: uppercase; 
+            color: var(--text-muted); 
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+        
+        .pax-name {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .code-block {
+            text-align: right;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .code-row {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .pnr-val { 
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 28px; 
+            font-weight: 700; 
+            color: var(--vna-blue); 
+            letter-spacing: 2px; 
+            background: #e0eafc;
+            padding: 4px 12px;
+            border-radius: 6px;
+        }
+
+        .tkt-val { 
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 16px; 
+            font-weight: 600; 
+            color: var(--text-main);
+        }
+
+        /* ITINERARY */
+        .sec-title-container {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+            gap: 15px;
+        }
+
+        .sec-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--vna-blue);
+            letter-spacing: 0.5px;
+        }
+
+        .sec-line {
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(to right, var(--vna-blue), transparent);
+            opacity: 0.3;
+        }
+
+        .flight-card {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+            border: 1px solid var(--border-color);
+            margin-bottom: 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .flight-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.06);
+        }
+
+        .route-info {
+            display: flex;
+            align-items: center;
+            gap: 30px;
+            flex: 1;
+        }
+
+        .airport {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        
+        .airport.dest { text-align: right; }
+
+        .time {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text-main);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .date {
+            font-size: 13px;
+            color: var(--vna-blue);
+            font-weight: 600;
+        }
+
+        .ap-code {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .ap-name {
+            font-size: 12px;
+            color: var(--text-muted);
+            max-width: 150px;
+        }
+
+        .flight-path {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            padding: 0 20px;
+        }
+
+        .flt-num {
+            background: #f1f5f9;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--vna-blue);
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .path-line {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: repeating-linear-gradient(90deg, var(--border-color) 0, var(--border-color) 6px, transparent 6px, transparent 12px);
+            z-index: 1;
+        }
+
+        .plane-icon {
+            font-size: 18px;
+            color: var(--vna-blue);
+            transform: rotate(90deg);
+        }
+
+        /* FARE DETAILS */
+        .fare-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 12px;
+        }
+
+        .fare-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .fare-lbl {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .fare-val {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .special-badge {
+            background: #dcfce7;
+            color: #166534;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            display: inline-block;
+            margin-top: 5px;
+        }
+
+        /* FOOTER / TEAR OFF */
+        .ticket-divider {
+            position: relative;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .ticket-divider::before, .ticket-divider::after {
+            content: '';
+            position: absolute;
+            width: 40px; height: 40px;
+            background: var(--bg-color);
+            border-radius: 50%;
+            top: 0;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+        }
+
+        .ticket-divider::before { left: -20px; }
+        .ticket-divider::after { right: -20px; }
+
+        .dash-line {
+            width: 100%;
+            height: 2px;
+            background: repeating-linear-gradient(90deg, #cbd5e1 0, #cbd5e1 10px, transparent 10px, transparent 20px);
+        }
+
+        .ticket-footer {
+            padding: 30px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255,255,255,0.5);
+        }
+
+        .barcode {
+            height: 50px;
+            width: 250px;
+            background-image: repeating-linear-gradient(
+                90deg,
+                #1e293b,
+                #1e293b 2px,
+                transparent 2px,
+                transparent 4px,
+                #1e293b 4px,
+                #1e293b 5px,
+                transparent 5px,
+                transparent 8px,
+                #1e293b 8px,
+                #1e293b 12px,
+                transparent 12px,
+                transparent 14px
+            );
+            opacity: 0.8;
+        }
+
+        .print-btn {
+            background: #ffffff;
+            color: var(--vna-blue);
+            border: 2px solid var(--vna-blue);
+            padding: 10px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: inherit;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .print-btn:hover {
+            background: var(--vna-blue);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 48, 135, 0.2);
+        }
+
+        .footer-note {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-align: center;
+            margin-top: 20px;
+            animation: fadeIn 1s ease-out 0.5s both;
+        }
+
+        @media print {
+            .nav-bar, .print-btn, .bg-shape { display: none; }
+            body { background: white; padding: 0; }
+            .ticket-wrapper { animation: none; max-width: 100%; }
+            .ticket { box-shadow: none; border: 1px solid #ccc; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Background Shapes -->
+<div class="bg-shape shape1"></div>
+<div class="bg-shape shape2"></div>
+
+<!-- NAVIGATION -->
+<div class="nav-bar">
+    <form method="get" action="/">
+        <input type="text" name="pnr" placeholder="Nhập mã PNR..." value="{{ pnr }}">
+        <button type="submit">Tra cứu</button>
+    </form>
+    <div class="pnr-list">
+        {% for code in all_pnrs[:12] %}
+        <a href="/?pnr={{ code }}" class="pnr-link {% if code == pnr %}active{% endif %}">{{ code }}</a>
+        {% endfor %}
+        {% if all_pnrs|length > 12 %}<span style="font-size:12px;color:var(--text-muted);align-self:center;">+{{ all_pnrs|length - 12 }} nữa</span>{% endif %}
+    </div>
+</div>
+
+<!-- TICKET WRAPPER -->
+<div class="ticket-wrapper">
+    <div class="ticket">
+        
+        <div class="ticket-body">
+            <!-- HEADER -->
+            <div class="header-row">
+                <div class="logo-block">
+                    <div class="logo-vna"><span class="gold">Vietnam</span> Airlines</div>
+                    <span class="skyteam">SkyTeam</span>
+                </div>
+                <div class="issue-block">
+                    <span class="lbl">Nơi xuất vé:</span><br>
+                    {{ issue_place }}<br>
+                    <span class="lbl">SĐT Hỗ trợ:</span> 1900 1100<br>
+                    <span class="lbl">Ngày xuất:</span> {{ issue_date }}
+                </div>
+            </div>
+
+            <!-- PAX INFO -->
+            <div class="pax-container">
+                <div class="pax-info">
+                    <span class="lbl">Hành khách / Passenger</span>
+                    <span class="pax-name">{{ passenger }}</span>
+                </div>
+                <div class="code-block">
+                    <div class="code-row">
+                        <span class="lbl" style="font-size:11px;color:var(--text-muted);text-transform:uppercase;">Mã đặt chỗ (PNR)</span>
+                        <span class="pnr-val">{{ pnr }}</span>
+                    </div>
+                    <div class="code-row">
+                        <span class="lbl" style="font-size:11px;color:var(--text-muted);text-transform:uppercase;">Số vé (Ticket)</span>
+                        <span class="tkt-val">{{ ticket_number }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ITINERARY -->
+            <div class="sec-title-container">
+                <div class="sec-title">HÀNH TRÌNH BAY</div>
+                <div class="sec-line"></div>
+            </div>
+
+            <div class="flight-card">
+                <div class="route-info">
+                    <div class="airport">
+                        <div class="time">{{ dep_time }}</div>
+                        <div class="date">{{ dep_date }}</div>
+                        <div class="ap-code">{{ origin }}</div>
+                        <div class="ap-name">Nhà Ga / Terminal {{ origin_terminal }}</div>
+                    </div>
+
+                    <div class="flight-path">
+                        <div class="path-line"></div>
+                        <div class="flt-num">
+                            <span style="font-size:16px;">✈</span> {{ flight }}
+                        </div>
+                    </div>
+
+                    <div class="airport dest">
+                        <div class="time">{{ arr_time }}</div>
+                        <div class="date">{{ arr_date }}</div>
+                        <div class="ap-code">{{ dest }}</div>
+                        <div class="ap-name">Nhà Ga / Terminal {{ dest_terminal }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FARE DETAILS -->
+            <div class="fare-grid">
+                <div class="fare-item">
+                    <span class="fare-lbl">Hạng Nhất/Thương Gia</span>
+                    <span class="fare-val">{{ fare_class }}</span>
+                </div>
+                <div class="fare-item">
+                    <span class="fare-lbl">Hành Lý Ký Gửi</span>
+                    <span class="fare-val">{{ baggage }}</span>
+                </div>
+                <div class="fare-item">
+                    <span class="fare-lbl">Loại Giá Vé</span>
+                    <span class="fare-val">{{ fare_basis }}</span>
+                </div>
+                <div class="fare-item">
+                    <span class="fare-lbl">Tình Trạng</span>
+                    <span class="fare-val" style="color:#16a34a;">Đã Xác Nhận (OK)</span>
+                </div>
+            </div>
+            
+            {% if special_services %}
+            <div style="margin-top:15px;">
+                <span class="special-badge">Dịch vụ đặc biệt: {{ special_services }}</span>
+            </div>
+            {% endif %}
+
+        </div><!-- /ticket-body -->
+
+        <!-- TEAR OFF LINE -->
+        <div class="ticket-divider">
+            <div class="dash-line"></div>
+        </div>
+
+        <!-- FOOTER -->
+        <div class="ticket-footer">
+            <div class="barcode"></div>
+            <button class="print-btn" onclick="window.print()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                In Vé Của Bạn
+            </button>
+        </div>
+    </div><!-- /ticket -->
+    
+    <div class="footer-note">
+        Hệ thống xuất vé tự động &bull; Được xây dựng trên nền tảng CDC Pipeline (Debezium, Kafka, MinIO)
+    </div>
+</div>
+
+</body>
+</html>
