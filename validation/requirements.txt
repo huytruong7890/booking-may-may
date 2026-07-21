@@ -1,2 +1,3 @@
 pyodbc
-minio
+boto3
+requests

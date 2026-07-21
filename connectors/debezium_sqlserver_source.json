@@ -3,23 +3,37 @@
   "config": {
     "connector.class": "io.debezium.connector.sqlserver.SqlServerConnector",
     "tasks.max": "1",
+
     "database.hostname": "sqlserver",
     "database.port": "1433",
     "database.user": "sa",
     "database.password": "Password123!",
     "database.names": "FlightBooking",
-    "topic.prefix": "pnrdb",
     "database.encrypt": "false",
+
+    "topic.prefix": "pnrdb",
     "table.include.list": "dbo.pnr_records,dbo.passengers,dbo.flight_segments,dbo.tickets,dbo.payments,dbo.booking_events",
+
+    "snapshot.mode": "initial",
+    "snapshot.isolation.mode": "snapshot",
+
     "schema.history.internal.kafka.bootstrap.servers": "kafka:29092",
     "schema.history.internal.kafka.topic": "schema-changes.flightbooking.v2",
+
+    "heartbeat.interval.ms": "5000",
+    "heartbeat.action.query": "IF EXISTS (SELECT 1 FROM FlightBooking.dbo.pnr_records) UPDATE FlightBooking.dbo.pnr_records SET updated_at=GETDATE() WHERE pnr_code=(SELECT TOP 1 pnr_code FROM FlightBooking.dbo.pnr_records ORDER BY NEWID())",
+
+    "poll.interval.ms": "1000",
+    "max.batch.size": "2048",
+    "max.queue.size": "8192",
+
     "transforms": "unwrap,route",
     "transforms.unwrap.type": "io.debezium.transforms.ExtractNewRecordState",
     "transforms.unwrap.drop.tombstones": "false",
     "transforms.unwrap.delete.handling.mode": "rewrite",
-    "transforms.unwrap.add.fields": "op,table,ts_ms",
+    "transforms.unwrap.add.fields": "op,table,ts_ms,source.ts_ms",
     "transforms.route.type": "org.apache.kafka.connect.transforms.RegexRouter",
     "transforms.route.regex": "pnrdb\\.FlightBooking\\.dbo\\.(.*)",
-    "transforms.route.replacement": "$1"
+    "transforms.route.replacement": "FlightBookingCDC.dbo.$1"
   }
 }
