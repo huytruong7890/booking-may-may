@@ -1,8 +1,4 @@
 services:
-
-  # ──────────────────────────────────────────────────────────────
-  # 1. ZooKeeper
-  # ──────────────────────────────────────────────────────────────
   zookeeper:
     image: quay.io/debezium/zookeeper:2.7
     ports:
@@ -12,22 +8,21 @@ services:
     environment:
       - ZOOKEEPER_CLIENT_PORT=2181
     healthcheck:
-      test: ["CMD-SHELL", "/zookeeper/bin/zkServer.sh status 2>/dev/null | grep -qE 'Mode: (leader|follower|standalone)' && echo ok || exit 1"]
+      # debezium/zookeeper image has zkServer.sh at /zookeeper/bin/
+      test: [ "CMD-SHELL", "/zookeeper/bin/zkServer.sh status 2>/dev/null | grep -qE 'Mode: (leader|follower|standalone)' && echo ok || exit 1" ]
       interval: 10s
       timeout: 10s
       retries: 15
       start_period: 30s
     restart: on-failure
 
-  # ──────────────────────────────────────────────────────────────
-  # 2. Kafka
-  # ──────────────────────────────────────────────────────────────
   kafka:
     image: quay.io/debezium/kafka:2.7
     ports:
       - "9092:9092"
       - "29092:29092"
     depends_on:
+
       zookeeper:
         condition: service_healthy
     environment:
@@ -43,16 +38,13 @@ services:
       - KAFKA_JMX_PORT=9404
       - KAFKA_JMX_HOSTNAME=kafka
     healthcheck:
-      test: ["CMD-SHELL", "/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:29092 > /dev/null 2>&1 && echo ok || exit 1"]
+      test: [ "CMD-SHELL", "/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:29092 > /dev/null 2>&1 && echo ok || exit 1" ]
       interval: 15s
       timeout: 15s
       retries: 20
       start_period: 30s
     restart: on-failure
 
-  # ──────────────────────────────────────────────────────────────
-  # 3. SQL Server 2022
-  # ──────────────────────────────────────────────────────────────
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
     ports:
@@ -66,39 +58,14 @@ services:
       - sqlserver-data:/var/opt/mssql
       - ./sql:/var/opt/mssql/sql
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Password123!' -No -Q 'SELECT 1' > /dev/null 2>&1 && echo ok || exit 1"]
+      # Use bash TCP check - works without sqlcmd installed
+      test: [ "CMD-SHELL", "bash -c '</dev/tcp/localhost/1433' 2>/dev/null && echo ok || exit 1" ]
       interval: 10s
-      timeout: 10s
-      retries: 30
-      start_period: 60s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
     restart: on-failure
 
-  # ──────────────────────────────────────────────────────────────
-  # 4. SQL Server Init (chạy 1 lần: tạo schema + CDC + indexes)
-  # ──────────────────────────────────────────────────────────────
-  sqlserver-init:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    depends_on:
-      sqlserver:
-        condition: service_healthy
-    volumes:
-      - ./sql:/sql
-    environment:
-      - ACCEPT_EULA=Y
-      - SA_PASSWORD=Password123!
-    entrypoint:
-      - /bin/bash
-      - -c
-      - >-
-        /opt/mssql-tools18/bin/sqlcmd
-        -S sqlserver -U sa -P 'Password123!' -No
-        -i /sql/init_db.sql
-        && echo '=== init_db.sql OK ==='
-    restart: "no"
-
-  # ──────────────────────────────────────────────────────────────
-  # 5. MinIO (S3-Compatible Object Storage)
-  # ──────────────────────────────────────────────────────────────
   minio:
     image: minio/minio
     ports:
@@ -107,41 +74,25 @@ services:
     environment:
       - MINIO_ROOT_USER=minioadmin
       - MINIO_ROOT_PASSWORD=minioadmin
-      - MINIO_PROMETHEUS_AUTH_TYPE=public
     command: server /data --console-address ":9001"
     volumes:
       - minio-data:/data
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      test: [ "CMD", "curl", "-f", "http://localhost:9000/minio/health/live" ]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 10s
     restart: on-failure
 
-  # ──────────────────────────────────────────────────────────────
-  # 6. MinIO bucket init (chạy 1 lần)
-  # ──────────────────────────────────────────────────────────────
   minio-create-bucket:
     image: minio/mc
     depends_on:
       minio:
         condition: service_healthy
-    entrypoint:
-      - /bin/sh
-      - -c
-      - >-
-        /usr/bin/mc alias set myminio http://minio:9000 minioadmin minioadmin &&
-        /usr/bin/mc mb --ignore-existing myminio/datalake &&
-        /usr/bin/mc mb --ignore-existing myminio/flight-booking-datalake &&
-        /usr/bin/mc anonymous set public myminio/datalake &&
-        /usr/bin/mc anonymous set public myminio/flight-booking-datalake &&
-        echo 'Buckets ready'
-    restart: "no"
+    entrypoint: >
+      /bin/sh -c " /usr/bin/mc alias set myminio http://minio:9000 minioadmin minioadmin; /usr/bin/mc mb --ignore-existing myminio/datalake; /usr/bin/mc anonymous set public myminio/datalake; exit 0; "
 
-  # ──────────────────────────────────────────────────────────────
-  # 7. Kafka Connect (Debezium + Confluent S3 Sink)
-  # ──────────────────────────────────────────────────────────────
   connect:
     build:
       context: ./connect
@@ -158,21 +109,10 @@ services:
     depends_on:
       kafka:
         condition: service_healthy
-      sqlserver:
-        condition: service_healthy
     volumes:
       - ./monitoring/jmx/kafka_connect.yml:/kafka/connect/kafka_connect.yml
-    healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8083/connectors > /dev/null && echo ok || exit 1"]
-      interval: 15s
-      timeout: 10s
-      retries: 20
-      start_period: 60s
     restart: on-failure
 
-  # ──────────────────────────────────────────────────────────────
-  # 8. Kafka UI
-  # ──────────────────────────────────────────────────────────────
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
     ports:
@@ -187,20 +127,13 @@ services:
         condition: service_healthy
     restart: on-failure
 
-  # ──────────────────────────────────────────────────────────────
-  # 9. Prometheus
-  # ──────────────────────────────────────────────────────────────
   prometheus:
     image: prom/prometheus
     ports:
       - "9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
-    restart: on-failure
 
-  # ──────────────────────────────────────────────────────────────
-  # 10. Grafana
-  # ──────────────────────────────────────────────────────────────
   grafana:
     image: grafana/grafana
     ports:
@@ -209,14 +142,9 @@ services:
       - GF_SECURITY_ADMIN_PASSWORD=admin
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
-      - grafana-data:/var/lib/grafana
     depends_on:
       - prometheus
-    restart: on-failure
 
-  # ──────────────────────────────────────────────────────────────
-  # 11. Metabase (Analytics UI)
-  # ──────────────────────────────────────────────────────────────
   metabase:
     image: metabase/metabase:latest
     ports:
@@ -226,10 +154,9 @@ services:
       - MB_DB_FILE=/metabase-data/metabase.db
     volumes:
       - metabase-data:/metabase-data
-    restart: on-failure
+    restart: always
 
 volumes:
   sqlserver-data:
   minio-data:
-  grafana-data:
   metabase-data:

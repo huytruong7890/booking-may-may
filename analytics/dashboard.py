@@ -14,7 +14,7 @@ from botocore.client import Config
 import plotly.express as px
 import plotly.graph_objects as go
 
-# ── Page config ──────────────────────────────────────────────
+
 st.set_page_config(
     page_title="Flight CDC Analytics",
     page_icon="✈️",
@@ -22,7 +22,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# ── Custom CSS ───────────────────────────────────────────────
+
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
@@ -144,7 +144,7 @@ html, body, [class*="css"] {
 </style>
 """, unsafe_allow_html=True)
 
-# ── MinIO S3 Connection ──────────────────────────────────────
+
 MINIO_ENDPOINT   = "http://localhost:9000"
 MINIO_ACCESS_KEY = "minioadmin"
 MINIO_SECRET_KEY = "minioadmin"
@@ -211,7 +211,7 @@ def get_connector_status(name):
     except Exception:
         return "UNREACHABLE", []
 
-# ── Sidebar ──────────────────────────────────────────────────
+
 with st.sidebar:
     st.image("https://cdn-icons-png.flaticon.com/512/3163/3163200.png", width=60)
     st.markdown("## CDC Pipeline")
@@ -235,7 +235,7 @@ with st.sidebar:
         st.cache_data.clear()
         st.rerun()
 
-# ── Header ───────────────────────────────────────────────────
+
 now = datetime.now().strftime("%d %b %Y, %H:%M:%S")
 st.markdown(f"""
 <div class="main-header">
@@ -244,7 +244,7 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-# ── Load Data ─────────────────────────────────────────────────
+
 with st.spinner("⏳ Loading real-time data from Data Lake..."):
     df_pnr      = load_table_from_minio("pnr_records",     max_files=max_files)
     df_pax      = load_table_from_minio("passengers",      max_files=max_files)
@@ -253,7 +253,7 @@ with st.spinner("⏳ Loading real-time data from Data Lake..."):
     df_events   = load_table_from_minio("booking_events",  max_files=max_files)
     df_flights  = load_table_from_minio("flight_segments", max_files=max_files)
 
-# ── Data Prep & KPIs ──────────────────────────────────────────
+
 total_pnr = len(df_pnr.drop_duplicates(subset=["pnr_code"])) if not df_pnr.empty and "pnr_code" in df_pnr.columns else 0
 total_pax = len(df_pax)
 
@@ -265,11 +265,11 @@ cancelled = int((df_pnr["status"] == "CANCELLED").sum()) if not df_pnr.empty and
 cancel_rate = round(cancelled / max(total_pnr, 1) * 100, 1)
 total_events = len(df_events)
 
-# Plotly Theme Setup
+
 plotly_template = "plotly_dark"
 chart_bg = "rgba(0,0,0,0)"
 
-# ── Layout: Tabs ──────────────────────────────────────────────
+
 tab1, tab2, tab3, tab4 = st.tabs([
     "📊 Executive Overview", 
     "🛫 Routes & Sales", 
@@ -277,11 +277,9 @@ tab1, tab2, tab3, tab4 = st.tabs([
     "📋 CDC Explorer"
 ])
 
-# ==============================================================================
-# TAB 1: EXECUTIVE OVERVIEW
-# ==============================================================================
+
 with tab1:
-    # KPI Row
+    
     c1, c2, c3, c4 = st.columns(4)
     
     def kpi_card(icon, title, value, subtitle="", negative=False):
@@ -330,9 +328,7 @@ with tab1:
             st.plotly_chart(fig, use_container_width=True)
 
 
-# ==============================================================================
-# TAB 2: ROUTES & SALES
-# ==============================================================================
+
 with tab2:
     r1c1, r1c2, r1c3 = st.columns(3)
     

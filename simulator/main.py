@@ -15,7 +15,7 @@ from rich import box
 fake = Faker()
 console = Console()
 
-# ── Dữ liệu bay thực tế Việt Nam ─────────────────────────────────────────────
+
 AIRPORTS = {
     'SGN': {'name': 'Tân Sơn Nhất',    'terminals': ['T1', 'T2']},
     'HAN': {'name': 'Nội Bài',          'terminals': ['T1', 'T2']},
@@ -55,7 +55,7 @@ def pick_route():
     flight_number = f"{airline_code}{random.randint(lo, hi)}"
     return origin, t_origin, dest, t_dest, airline_code, flight_number
 
-# SQL Server connection string — thử Driver 18 trước, fallback 17
+
 _BASE = (
     r'SERVER=localhost,1433;'
     r'DATABASE=FlightBooking;'
@@ -132,9 +132,9 @@ def simulate_booking(conn, max_retries=5):
             """, pnr_code, origin, t_origin, dest, t_dest, dep_time, arr_time, airline_code, flight_number)
             segment_id = cursor.fetchone()[0]
 
-            # 4. Add Tickets
+
             for pid in passenger_ids:
-                # VNA ticket numbers usually start with 738
+
                 while True:
                     ticket_number = f"738 {fake.bothify(text='##########')}"
                     cursor.execute("SELECT 1 FROM tickets WHERE ticket_number = ?", ticket_number)
@@ -151,18 +151,18 @@ def simulate_booking(conn, max_retries=5):
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, ticket_number, pid, segment_id, fare_class, fare_basis, baggage, special_services, issue_place, 'TICKETED')
 
-            # 5. Add Payment
+
             cursor.execute("""
                 INSERT INTO payments (pnr_code, payment_method, amount, currency, payment_status)
                 VALUES (?, ?, ?, ?, ?)
             """, pnr_code, random.choice(['Credit Card', 'Momo', 'VNPay', 'Bank Transfer']), round(random.uniform(500_000, 8_000_000), 2), 'VND', 'SUCCESS')
 
-            # 6. Add Events
+
             cursor.execute("INSERT INTO booking_events (pnr_code, event_type) VALUES (?, ?)", pnr_code, 'PNR_CREATED')
             cursor.execute("INSERT INTO booking_events (pnr_code, event_type) VALUES (?, ?)", pnr_code, 'PAYMENT_SUCCESS')
             cursor.execute("INSERT INTO booking_events (pnr_code, event_type) VALUES (?, ?)", pnr_code, 'TICKET_ISSUED')
             
-            # Thi thoảng giả lập thêm một event booking bị rớt mạng hoặc thanh toán lỗi trước khi thành công
+           
             if random.random() < 0.2:
                 cursor.execute("INSERT INTO booking_events (pnr_code, event_type) VALUES (?, ?)", pnr_code, 'PAYMENT_FAILED')
 
@@ -189,7 +189,7 @@ def simulate_change(conn):
     if not row:
         return None
     pnr_code = row[0]
-    # Cap nhat flight segment
+
     origin, t_origin, dest, t_dest, airline_code, flight_number = pick_route()
     dep_time = fake.future_datetime(end_date='+90d')
     arr_time = fake.date_time_between(start_date=dep_time, end_date='+95d')
@@ -246,12 +246,12 @@ class Dashboard:
             Layout(name="logs", ratio=2)
         )
         
-        # Header with Clock
+
         current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         header_text = Text(f"CDC PIPELINE SIMULATOR - LIVE | {current_time}", justify="center", style="bold white on blue")
         layout["header"].update(header_text)
         
-        # Stats Table
+
         stats_table = Table(expand=True, box=box.ROUNDED, show_header=False)
         stats_table.add_column("Metric", style="cyan")
         stats_table.add_column("Value", style="magenta", justify="right")
@@ -277,23 +277,23 @@ if __name__ == '__main__':
     try:
         with Live(dashboard.generate_layout(), refresh_per_second=4, screen=False) as live:
             while True:
-                # Update clock rapidly even if no new booking
+
                 for _ in range(10):
                     live.update(dashboard.generate_layout())
 
                 rnd = random.random()
-                if rnd > 0.3:   # ~70%: tao booking moi
+                if rnd > 0.3:  
                     pnr, pax = simulate_booking(conn)
                     dashboard.add_log(pnr, pax)
                     live.update(dashboard.generate_layout())
-                elif rnd > 0.15:  # ~15%: doi chuyen bay
+                elif rnd > 0.15: 
                     changed_pnr = simulate_change(conn)
                     if changed_pnr:
                         dashboard.recent_logs.append(
                             f"[[cyan]{datetime.now().strftime('%H:%M:%S')}[/cyan]] [yellow]CHANGED[/yellow] - PNR: [bold]{changed_pnr}[/bold]")
                         if len(dashboard.recent_logs) > 10:
                             dashboard.recent_logs.pop(0)
-                else:            # ~15%: huy + hoan tien
+                else:           
                     refund_pnr = simulate_refund(conn)
                     if refund_pnr:
                         dashboard.recent_logs.append(

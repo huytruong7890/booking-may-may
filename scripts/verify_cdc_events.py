@@ -73,7 +73,7 @@ def check_cdc_log(cursor, op_filter=None):
 
 cursor = conn.cursor()
 
-# ── 1. Cleanup truoc (phong truong hop chay lai) ─────────────────
+
 try:
     cursor.execute("DELETE FROM booking_events WHERE pnr_code = ?", TEST_PNR)
     cursor.execute("DELETE FROM payments      WHERE pnr_code = ?", TEST_PNR)
@@ -81,19 +81,19 @@ try:
 except Exception:
     pass
 
-# ── 2. INSERT ────────────────────────────────────────────────────
+
 banner("STEP 1: INSERT")
 cursor.execute(
     "INSERT INTO pnr_records (pnr_code, booking_channel, status) VALUES (?, ?, ?)",
     TEST_PNR, "Web", "PENDING"
 )
 print(f"  [+] Inserted PNR: {TEST_PNR}, status=PENDING")
-time.sleep(1)   # doi CDC job chay
+time.sleep(1)  
 
-cursor2 = conn.cursor()  # cursor moi de tra ve ket qua khac
+cursor2 = conn.cursor()  
 check_cdc_log(cursor2)
 
-# ── 3. UPDATE ────────────────────────────────────────────────────
+
 banner("STEP 2: UPDATE")
 cursor.execute(
     "UPDATE pnr_records SET status = ?, updated_at = GETDATE() WHERE pnr_code = ?",
@@ -104,7 +104,7 @@ time.sleep(1)
 
 check_cdc_log(cursor2)
 
-# ── 4. DELETE ────────────────────────────────────────────────────
+
 banner("STEP 3: DELETE")
 cursor.execute("DELETE FROM pnr_records WHERE pnr_code = ?", TEST_PNR)
 print(f"  [-] Deleted PNR: {TEST_PNR}")
@@ -112,7 +112,7 @@ time.sleep(1)
 
 check_cdc_log(cursor2)
 
-# ── 5. Tong so CDC event trong cac bang ──────────────────────────
+
 banner("STEP 4: CDC Event counts (all tables)")
 cdc_tables = [
     "cdc.dbo_pnr_records_CT",
@@ -130,7 +130,7 @@ for ct in cdc_tables:
     except Exception as e:
         print(f"  {ct:45s} => ERROR: {e}")
 
-# ── 6. Kiem tra Kafka Topics ──────────────────────────────────────
+
 banner("STEP 5: Kafka Topics via Kafka Connect REST API")
 try:
     r = requests.get("http://localhost:8083/connectors", timeout=5)
@@ -144,11 +144,11 @@ try:
 except Exception as e:
     print(f"  [!] Khong ket noi duoc Kafka Connect: {e}")
 
-# ── 7. Dem Kafka topics qua Debezium ─────────────────────────────
+
 banner("STEP 6: Check Kafka Topics via docker exec")
 import subprocess
 
-# Tu dong tim ten container kafka dang chay (khong phu thuoc ten thu muc du an)
+
 find_kafka = subprocess.run(
     ["docker", "ps", "--format", "{{.Names}}", "--filter", "name=kafka"],
     capture_output=True, text=True, timeout=10

@@ -23,18 +23,18 @@ import subprocess
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
-# ── Config ────────────────────────────────────────────────────
+
 CONNECT_URL     = "http://localhost:8083"
 CONNECTOR_NAME  = "sqlserver-source-pnr-v2"
 CONNECTOR_FILE  = "connectors/debezium_sqlserver_source.json"
 TEST_PNR_PREFIX = "RESTART"
-WAIT_AFTER_RESTART = 30   # giây chờ sau khi restart
+WAIT_AFTER_RESTART = 30   
 
 PASS = "✅ PASS"
 FAIL = "❌ FAIL"
 WARN = "⚠️  WARN"
 
-# ── Helpers ───────────────────────────────────────────────────
+
 def banner(msg):
     print(f"\n{'='*65}\n  {msg}\n{'='*65}", flush=True)
 
@@ -164,11 +164,11 @@ def check_kafka_topic(topic):
     except Exception:
         return None
 
-# ── Main test ─────────────────────────────────────────────────
+
 passed = 0
 failed = 0
 
-# STEP 1: Verify connector running
+
 banner("STEP 1 — Xác nhận connector đang RUNNING")
 state, tasks = get_connector_state(CONNECTOR_NAME)
 print(f"  Connector [{CONNECTOR_NAME}]: {state}, tasks={tasks}", flush=True)
@@ -181,7 +181,7 @@ else:
         state, tasks = get_connector_state(CONNECTOR_NAME)
         print(f"  Sau deploy: {state}", flush=True)
 
-# STEP 2: Get SQL conn & baseline CDC count
+
 banner("STEP 2 — Baseline CDC event count")
 sql_conn = get_sql_connection()
 cursor = sql_conn.cursor()
@@ -189,7 +189,7 @@ cursor.execute("SELECT COUNT(*) FROM cdc.dbo_pnr_records_CT")
 baseline_cdc = cursor.fetchone()[0]
 print(f"  Baseline CDC events (cdc.dbo_pnr_records_CT): {baseline_cdc:,}", flush=True)
 
-# STEP 3: Stop connector
+
 banner("STEP 3 — Dừng connector (DELETE)")
 if delete_connector(CONNECTOR_NAME):
     time.sleep(3)
@@ -201,14 +201,14 @@ if delete_connector(CONNECTOR_NAME):
 else:
     print(f"  {FAIL} Không thể DELETE connector", flush=True); failed += 1
 
-# STEP 4: Insert data while connector is down
+
 banner("STEP 4 — INSERT dữ liệu khi connector đang dừng (CDC lag simulation)")
 test_pnrs = insert_test_pnrs(sql_conn, count=5)
 print(f"  Đã INSERT {len(test_pnrs)} PNR trong khi connector dừng", flush=True)
 print(f"  Waiting 3s để SQL Server Agent ghi CDC log...", flush=True)
 time.sleep(3)
 
-# Verify CDC log captured even while connector down
+
 cursor.execute("SELECT COUNT(*) FROM cdc.dbo_pnr_records_CT")
 interim_cdc = cursor.fetchone()[0]
 new_cdc = interim_cdc - baseline_cdc
@@ -218,7 +218,7 @@ if new_cdc >= len(test_pnrs):
 else:
     print(f"  {WARN} CDC events mới ({new_cdc}) ít hơn PNR đã insert ({len(test_pnrs)})", flush=True)
 
-# STEP 5: Re-deploy connector
+
 banner("STEP 5 — Re-deploy connector")
 import os
 connector_path = os.path.join(os.path.dirname(__file__), "..", CONNECTOR_FILE)
@@ -236,9 +236,9 @@ if os.path.exists(connector_path):
 else:
     print(f"  {FAIL} Không tìm thấy file: {connector_path}", flush=True); failed += 1
 
-# STEP 6: Verify Kafka topic received the events
+
 banner("STEP 6 — Kiểm tra Kafka Topic sau restart")
-time.sleep(15)  # chờ connector flush
+time.sleep(15) 
 offsets = check_kafka_topic("FlightBookingCDC.dbo.pnr_records")
 if offsets:
     print(f"  Kafka topic offsets (FlightBookingCDC.dbo.pnr_records):", flush=True)
@@ -248,13 +248,13 @@ if offsets:
 else:
     print(f"  {WARN} Không lấy được Kafka topic offset (docker exec có thể bị giới hạn)", flush=True)
 
-# STEP 7: Cleanup
+
 banner("STEP 7 — Dọn dẹp dữ liệu test")
 cleanup_test_pnrs(sql_conn, test_pnrs)
 print(f"  Đã xóa {len(test_pnrs)} PNR test", flush=True)
 sql_conn.close()
 
-# Summary
+
 banner("KẾT QUẢ KIỂM THỬ RESTART")
 print(f"  {PASS}: {passed}   {FAIL}: {failed}", flush=True)
 score = passed / max(passed + failed, 1) * 100
