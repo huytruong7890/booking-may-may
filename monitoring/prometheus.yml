@@ -1,16 +1,25 @@
 global:
   scrape_interval: 15s
+  evaluation_interval: 15s
 
 scrape_configs:
   - job_name: 'prometheus'
     static_configs:
       - targets: ['localhost:9090']
 
-  # Note: JMX exporters for Kafka and Connect are omitted for simplicity in this base configuration.
-  # If you enable PROMETHEUS_PORT in Kafka/Connect, you can add them here:
-  # - job_name: 'kafka'
-  #   static_configs:
-  #     - targets: ['kafka:9404']
-  # - job_name: 'kafka-connect'
-  #   static_configs:
-  #     - targets: ['connect:9404']
+  # Kafka JMX Exporter (bat KAFKA_JMX_PORT=9404 trong docker-compose de dung)
+  - job_name: 'kafka'
+    static_configs:
+      - targets: ['kafka:9404']
+    metrics_path: /metrics
+
+  # Kafka Connect JMX Exporter
+  - job_name: 'kafka-connect'
+    static_configs:
+      - targets: ['connect:8080']
+
+  # MinIO metrics endpoint
+  - job_name: 'minio'
+    metrics_path: /minio/v2/metrics/cluster
+    static_configs:
+      - targets: ['minio:9000']

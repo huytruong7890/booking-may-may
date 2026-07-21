@@ -1,1 +1,7 @@
-pyspark
+streamlit
+boto3
+pandas
+minio
+pyodbc
+pyspark>=3.3.0
+plotly

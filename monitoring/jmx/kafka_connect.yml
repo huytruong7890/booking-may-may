@@ -1,0 +1,59 @@
+lowercaseOutputName: true
+rules:
+  # kafka.connect:type=app-info,client-id=*
+  # kafka.connect:type=connector-task-metrics,connector="{connector}",task="{task}"
+  - pattern: 'kafka.connect<type=(.+), connector=(.+), task=(.+)><>(.+):'
+    name: kafka_connect_$1_$4
+    labels:
+      connector: "$2"
+      task: "$3"
+  # kafka.connect:type=connector-metrics,connector="{connector}"
+  - pattern: 'kafka.connect<type=(.+), connector=(.+)><>(.+):'
+    name: kafka_connect_$1_$3
+    labels:
+      connector: "$2"
+  # kafka.connect:type=task-error-metrics,connector="{connector}",task="{task}"
+  - pattern: 'kafka.connect<type=(.+), connector=(.+), task=(.+)><>(.+):'
+    name: kafka_connect_$1_$4
+    labels:
+      connector: "$2"
+      task: "$3"
+  # kafka.connect:type=source-task-metrics,connector="{connector}",task="{task}"
+  - pattern: 'kafka.connect<type=source-task-metrics, connector=(.+), task=(.+)><>(.+):'
+    name: kafka_connect_source_task_metrics_$3
+    labels:
+      connector: "$1"
+      task: "$2"
+  # kafka.connect:type=sink-task-metrics,connector="{connector}",task="{task}"
+  - pattern: 'kafka.connect<type=sink-task-metrics, connector=(.+), task=(.+)><>(.+):'
+    name: kafka_connect_sink_task_metrics_$3
+    labels:
+      connector: "$1"
+      task: "$2"
+  # kafka.connect.mirror:type=MirrorSourceConnector,target="{target}",topic="{topic}",partition="{partition}"
+  - pattern: 'kafka.connect.mirror<type=(.+), target=(.+), topic=(.+), partition=(.+)><>(.+):'
+    name: kafka_connect_mirror_$1_$5
+    labels:
+      target: "$2"
+      topic: "$3"
+      partition: "$4"
+  # kafka.connect.mirror:type=MirrorSourceConnector,target="{target}",topic="{topic}"
+  - pattern: 'kafka.connect.mirror<type=(.+), target=(.+), topic=(.+)><>(.+):'
+    name: kafka_connect_mirror_$1_$4
+    labels:
+      target: "$2"
+      topic: "$3"
+  # kafka.connect.mirror:type=MirrorCheckpointConnector,source="{source}",target="{target}"
+  - pattern: 'kafka.connect.mirror<type=(.+), source=(.+), target=(.+)><>(.+):'
+    name: kafka_connect_mirror_$1_$4
+    labels:
+      source: "$2"
+      target: "$3"
+  # debezium metrics
+  - pattern: 'debezium.([^:]+)<type=connector-metrics, context=([^,]+), server=([^,]+)(, plugin=([^>]+))?><>([^:]+)'
+    name: debezium_metrics_$6
+    labels:
+      plugin: "$1"
+      name: "$3"
+      context: "$2"
+      internal_plugin: "$5"

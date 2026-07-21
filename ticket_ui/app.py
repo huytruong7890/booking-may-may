@@ -1,101 +1,271 @@
-from flask import Flask, render_template, request
+"""
+app.py — Ticket UI Flask Backend
+PNR Booking Lookup Web Application
+Kết nối SQL Server để tra cứu thông tin đặt vé theo PNR code.
+"""
+
+from flask import Flask, render_template, request, jsonify
 import pyodbc
+import json
+from datetime import datetime
+from decimal import Decimal
 
 app = Flask(__name__)
 
-conn_str = (
+SQL_CONN = (
     r'DRIVER={ODBC Driver 17 for SQL Server};'
     r'SERVER=localhost,1433;'
     r'DATABASE=FlightBooking;'
     r'UID=sa;'
     r'PWD=Password123!;'
+    r'TrustServerCertificate=yes;'
 )
 
-def get_pnr_data(pnr_code=None):
-    conn = pyodbc.connect(conn_str)
-    cursor = conn.cursor()
+AIRPORTS = {
+    'SGN': 'Tân Sơn Nhất (HCM)',
+    'HAN': 'Nội Bài (Hà Nội)',
+    'DAD': 'Đà Nẵng',
+    'CXR': 'Cam Ranh (Nha Trang)',
+    'PQC': 'Phú Quốc',
+    'VCA': 'Cần Thơ',
+    'HUI': 'Phú Bài (Huế)',
+    'VDH': 'Đồng Hới',
+    'BMV': 'Buôn Ma Thuột',
+    'UIH': 'Phù Cát (Bình Định)',
+}
 
-    if pnr_code:
-        cursor.execute("SELECT pnr_code FROM pnr_records WHERE pnr_code = ?", pnr_code)
-    else:
-        cursor.execute("SELECT TOP 1 pnr_code FROM pnr_records ORDER BY created_at DESC")
+AIRLINES = {
+    'VN': 'Vietnam Airlines',
+    'VJ': 'VietJet Air',
+    'QH': 'Bamboo Airways',
+    'BL': 'Pacific Airlines',
+}
 
-    row = cursor.fetchone()
-    if not row:
-        conn.close()
-        return None
 
-    pnr_code = row[0]
+def get_db():
+    return pyodbc.connect(SQL_CONN)
 
-    # Passenger
-    cursor.execute("""
-        SELECT TOP 1 title, first_name, last_name, passenger_type
-        FROM passengers WHERE pnr_code = ?
-    """, pnr_code)
-    pax = cursor.fetchone()
-    if not pax:
-        conn.close()
-        return None
 
-    # Flight Segment
-    cursor.execute("""
-        SELECT TOP 1 segment_id, origin_airport, terminal_origin, dest_airport, terminal_dest,
-                     departure_time, arrival_time, airline_code, flight_number
-        FROM flight_segments WHERE pnr_code = ?
-    """, pnr_code)
-    seg = cursor.fetchone()
-    if not seg:
-        conn.close()
-        return None
+def serialize(obj):
+    """JSON serializer cho datetime/Decimal."""
+    if isinstance(obj, datetime):
+        return obj.strftime('%Y-%m-%d %H:%M:%S')
+    if isinstance(obj, Decimal):
+        return float(obj)
+    raise TypeError(f"Not serializable: {type(obj)}")
 
-    # Ticket
-    cursor.execute("""
-        SELECT TOP 1 ticket_number, fare_class, fare_basis, baggage, special_services, issue_place, issued_at
-        FROM tickets WHERE segment_id = ?
-    """, seg[0])
-    tkt = cursor.fetchone()
-    if not tkt:
-        conn.close()
-        return None
-
-    # All PNR codes for navigation
-    cursor.execute("SELECT pnr_code FROM pnr_records ORDER BY created_at DESC")
-    all_pnrs = [r[0] for r in cursor.fetchall()]
-
-    conn.close()
-
-    dep_dt = seg[5]
-    arr_dt = seg[6]
-
-    return {
-        "pnr":              pnr_code,
-        "passenger":        f"{pax[1]} {pax[2]} {pax[0]} ({pax[3]})",
-        "ticket_number":    tkt[0],
-        "issue_place":      tkt[5] or "VIETNAM AIRLINES DIGITAL",
-        "issue_date":       tkt[6].strftime("%d%b%Y").upper(),
-        "origin":           seg[1],
-        "origin_terminal":  seg[2] or "1",
-        "dest":             seg[3],
-        "dest_terminal":    seg[4] or "1",
-        "flight":           f"{seg[7]}{seg[8]}",
-        "dep_time":         dep_dt.strftime("%H:%M"),
-        "dep_date":         dep_dt.strftime("%d%b%Y").upper(),
-        "arr_time":         arr_dt.strftime("%H:%M"),
-        "arr_date":         arr_dt.strftime("%d%b%Y").upper(),
-        "fare_class":       tkt[1],
-        "fare_basis":       tkt[2] or "",
-        "baggage":          tkt[3] or "1PC",
-        "special_services": tkt[4] or "",
-        "all_pnrs":         all_pnrs,
-    }
 
 @app.route('/')
 def index():
-    pnr_code = request.args.get('pnr')
-    data = get_pnr_data(pnr_code)
-    if not data:
-        return "<h2 style='font-family:Arial;text-align:center;margin-top:100px;color:#003087'>Waiting for data...<br>Please run the simulator.</h2>", 404
-    return render_template('index.html', **data)
+    return render_template('index.html')
+
+
+@app.route('/api/pnr/<pnr_code>')
+def get_pnr(pnr_code):
+    pnr_code = pnr_code.strip().upper()
+    if not pnr_code or len(pnr_code) > 10:
+        return jsonify({'error': 'PNR code không hợp lệ'}), 400
+
+    try:
+        conn   = get_db()
+        cursor = conn.cursor()
+
+        # 1. PNR info
+        cursor.execute("""
+            SELECT pnr_code, booking_channel, status, created_at, updated_at
+            FROM dbo.pnr_records WHERE pnr_code = ?
+        """, pnr_code)
+        row = cursor.fetchone()
+        if not row:
+            return jsonify({'error': f'Không tìm thấy PNR: {pnr_code}'}), 404
+
+        pnr = {
+            'pnr_code': row[0],
+            'booking_channel': row[1],
+            'status': row[2],
+            'created_at': serialize(row[3]),
+            'updated_at': serialize(row[4]),
+        }
+
+        # 2. Passengers
+        cursor.execute("""
+            SELECT passenger_id, title, first_name, last_name, passenger_type, dob, passport_number
+            FROM dbo.passengers WHERE pnr_code = ? ORDER BY passenger_id
+        """, pnr_code)
+        passengers = []
+        for r in cursor.fetchall():
+            passengers.append({
+                'passenger_id': r[0],
+                'title': r[1],
+                'first_name': r[2],
+                'last_name': r[3],
+                'passenger_type': r[4],
+                'dob': r[5].strftime('%Y-%m-%d') if r[5] else None,
+                'passport_number': r[6],
+            })
+
+        # 3. Flight Segments
+        cursor.execute("""
+            SELECT segment_id, origin_airport, terminal_origin, dest_airport, terminal_dest,
+                   departure_time, arrival_time, airline_code, flight_number
+            FROM dbo.flight_segments WHERE pnr_code = ? ORDER BY departure_time
+        """, pnr_code)
+        segments = []
+        for r in cursor.fetchall():
+            dep = r[5]
+            arr = r[6]
+            duration_min = int((arr - dep).total_seconds() / 60) if dep and arr else None
+            segments.append({
+                'segment_id': r[0],
+                'origin_airport': r[1],
+                'origin_name': AIRPORTS.get(r[1], r[1]),
+                'terminal_origin': r[2],
+                'dest_airport': r[3],
+                'dest_name': AIRPORTS.get(r[3], r[3]),
+                'terminal_dest': r[4],
+                'departure_time': serialize(dep),
+                'arrival_time': serialize(arr),
+                'duration_min': duration_min,
+                'airline_code': r[8],
+                'airline_name': AIRLINES.get(r[8], r[8]),
+                'flight_number': r[9],
+            })
+
+        # 4. Tickets
+        cursor.execute("""
+            SELECT t.ticket_number, t.passenger_id, t.segment_id, t.fare_class,
+                   t.fare_basis, t.baggage, t.special_services, t.ticket_status, t.issued_at
+            FROM dbo.tickets t
+            JOIN dbo.passengers ps ON t.passenger_id = ps.passenger_id
+            WHERE ps.pnr_code = ?
+            ORDER BY t.issued_at
+        """, pnr_code)
+        tickets = []
+        for r in cursor.fetchall():
+            tickets.append({
+                'ticket_number': r[0],
+                'passenger_id': r[1],
+                'segment_id': r[2],
+                'fare_class': r[3],
+                'fare_basis': r[4],
+                'baggage': r[5],
+                'special_services': r[6],
+                'ticket_status': r[7],
+                'issued_at': serialize(r[8]),
+            })
+
+        # 5. Payments
+        cursor.execute("""
+            SELECT payment_id, payment_method, amount, currency, payment_status, payment_date
+            FROM dbo.payments WHERE pnr_code = ? ORDER BY payment_date DESC
+        """, pnr_code)
+        payments = []
+        for r in cursor.fetchall():
+            payments.append({
+                'payment_id': r[0],
+                'payment_method': r[1],
+                'amount': float(r[2]) if r[2] else 0,
+                'currency': r[3],
+                'payment_status': r[4],
+                'payment_date': serialize(r[5]),
+            })
+
+        # 6. Booking Events
+        cursor.execute("""
+            SELECT event_id, event_type, event_timestamp
+            FROM dbo.booking_events WHERE pnr_code = ? ORDER BY event_timestamp
+        """, pnr_code)
+        events = []
+        for r in cursor.fetchall():
+            events.append({
+                'event_id': r[0],
+                'event_type': r[1],
+                'event_timestamp': serialize(r[2]),
+            })
+
+        conn.close()
+
+        return jsonify({
+            'pnr': pnr,
+            'passengers': passengers,
+            'segments': segments,
+            'tickets': tickets,
+            'payments': payments,
+            'events': events,
+        })
+
+    except pyodbc.Error as e:
+        return jsonify({'error': f'Database error: {str(e)}'}), 500
+
+
+@app.route('/api/recent')
+def recent_pnrs():
+    """Trả về 20 PNR gần nhất."""
+    try:
+        conn   = get_db()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT TOP 20 p.pnr_code, p.booking_channel, p.status, p.created_at,
+                   COUNT(DISTINCT ps.passenger_id) AS pax_count,
+                   fs.origin_airport, fs.dest_airport, fs.airline_code,
+                   pay.amount, pay.payment_status
+            FROM dbo.pnr_records p
+            LEFT JOIN dbo.passengers      ps  ON ps.pnr_code  = p.pnr_code
+            LEFT JOIN dbo.flight_segments fs  ON fs.pnr_code  = p.pnr_code
+            LEFT JOIN dbo.payments        pay ON pay.pnr_code = p.pnr_code
+            GROUP BY p.pnr_code, p.booking_channel, p.status, p.created_at,
+                     fs.origin_airport, fs.dest_airport, fs.airline_code,
+                     pay.amount, pay.payment_status
+            ORDER BY p.created_at DESC
+        """)
+        rows = []
+        for r in cursor.fetchall():
+            rows.append({
+                'pnr_code': r[0],
+                'booking_channel': r[1],
+                'status': r[2],
+                'created_at': serialize(r[3]),
+                'pax_count': r[4],
+                'origin': r[5],
+                'dest': r[6],
+                'airline': r[7],
+                'amount': float(r[8]) if r[8] else 0,
+                'payment_status': r[9],
+            })
+        conn.close()
+        return jsonify(rows)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/stats')
+def stats():
+    """Trả về tổng quan thống kê."""
+    try:
+        conn   = get_db()
+        cursor = conn.cursor()
+        result = {}
+
+        cursor.execute("SELECT COUNT(*) FROM dbo.pnr_records")
+        result['total_pnr'] = cursor.fetchone()[0]
+
+        cursor.execute("SELECT COUNT(*) FROM dbo.pnr_records WHERE status='CANCELLED'")
+        result['cancelled'] = cursor.fetchone()[0]
+
+        cursor.execute("SELECT COUNT(*) FROM dbo.passengers")
+        result['total_passengers'] = cursor.fetchone()[0]
+
+        cursor.execute("SELECT COALESCE(SUM(amount),0) FROM dbo.payments WHERE payment_status='SUCCESS'")
+        result['total_revenue'] = float(cursor.fetchone()[0])
+
+        cursor.execute("SELECT COUNT(*) FROM dbo.booking_events")
+        result['total_events'] = cursor.fetchone()[0]
+
+        conn.close()
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
 
 if __name__ == '__main__':
-    app.run(port=8080, debug=False)
+    app.run(debug=True, host='0.0.0.0', port=5000)
