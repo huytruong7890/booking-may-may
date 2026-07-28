@@ -18,6 +18,12 @@ import time
 import urllib.request
 from datetime import datetime, timezone
 
+import sys
+import io
+if sys.stdout.encoding and sys.stdout.encoding.lower() != 'utf-8':
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+
+
 try:
     import pyodbc
     import boto3

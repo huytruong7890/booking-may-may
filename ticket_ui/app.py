@@ -126,9 +126,9 @@ def get_pnr(pnr_code):
                 'departure_time': serialize(dep),
                 'arrival_time': serialize(arr),
                 'duration_min': duration_min,
-                'airline_code': r[8],
-                'airline_name': AIRLINES.get(r[8], r[8]),
-                'flight_number': r[9],
+                'airline_code': r[7],
+                'airline_name': AIRLINES.get(r[7], r[7]),
+                'flight_number': r[8],
             })
 
         # 4. Tickets
