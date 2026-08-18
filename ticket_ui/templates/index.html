@@ -586,8 +586,16 @@ function renderResult(d) {
     document.getElementById('res-pnr-code').textContent = pnr.pnr_code;
     document.getElementById('res-pnr-meta').innerHTML =
         `📱 ${pnr.booking_channel} &nbsp;|&nbsp; 🕒 ${pnr.created_at} &nbsp;|&nbsp; 🔄 Updated: ${pnr.updated_at}`;
-    document.getElementById('res-pnr-status').innerHTML =
-        `<span class="status-badge status-${pnr.status}">${statusIcon[pnr.status]||''} ${pnr.status}</span>`;
+    document.getElementById('res-pnr-status').innerHTML = `
+        <div style="display:flex; gap: 8px; align-items:center;">
+            <select id="edit-status-select" style="padding: 8px 12px; border-radius: 8px; background: var(--bg-primary); color: white; border: 1px solid var(--border); outline: none;">
+                <option value="CONFIRMED" ${pnr.status==='CONFIRMED'?'selected':''}>✅ CONFIRMED</option>
+                <option value="CANCELLED" ${pnr.status==='CANCELLED'?'selected':''}>❌ CANCELLED</option>
+                <option value="PENDING" ${pnr.status==='PENDING'?'selected':''}>⏳ PENDING</option>
+            </select>
+            <button onclick="updatePnrStatus('${pnr.pnr_code}')" style="background: var(--accent); color: white; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: all .2s;" onmouseover="this.style.opacity=0.8" onmouseout="this.style.opacity=1">Sửa</button>
+        </div>
+    `;
 
     // Flight Segments
     const sg = document.getElementById('segments-grid');
@@ -680,6 +688,26 @@ function renderResult(d) {
             <div class="timeline-time">${e.event_timestamp?.slice(0,19)||'—'}</div>
         </div>
     `).join('') || '<div style="color:var(--text-muted);font-size:13px">Không có events</div>';
+}
+
+// ── Update Status ───────────────────────────────────────────
+async function updatePnrStatus(code) {
+    const newStatus = document.getElementById('edit-status-select').value;
+    try {
+        const r = await fetch(`/api/pnr/${code}/status`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({status: newStatus})
+        });
+        const d = await r.json();
+        if (d.success) {
+            lookupPNR(code); // Tải lại dữ liệu mới
+        } else {
+            alert('Lỗi cập nhật: ' + d.error);
+        }
+    } catch(e) {
+        alert('Lỗi kết nối server khi cập nhật');
+    }
 }
 
 // ── Random PNR ──────────────────────────────────────────────

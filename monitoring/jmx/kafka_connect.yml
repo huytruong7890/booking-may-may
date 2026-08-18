@@ -57,3 +57,8 @@ rules:
       name: "$3"
       context: "$2"
       internal_plugin: "$5"
+  # kafka.consumer lag metrics
+  - pattern: 'kafka.consumer<type=consumer-fetch-manager-metrics, client-id=(.+)><>(.+):'
+    name: kafka_consumer_$2
+    labels:
+      client_id: "$1"

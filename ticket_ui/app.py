@@ -198,6 +198,29 @@ def get_pnr(pnr_code):
         return jsonify({'error': f'Database error: {str(e)}'}), 500
 
 
+@app.route('/api/pnr/<pnr_code>/status', methods=['POST'])
+def update_pnr_status(pnr_code):
+    pnr_code = pnr_code.strip().upper()
+    data = request.json
+    new_status = data.get('status')
+    if new_status not in ['CONFIRMED', 'CANCELLED', 'PENDING', 'EXPIRED']:
+        return jsonify({'error': 'Invalid status'}), 400
+
+    try:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("UPDATE dbo.pnr_records SET status = ?, updated_at = GETDATE() WHERE pnr_code = ?", new_status, pnr_code)
+        
+        event_type = 'PNR_CANCELLED' if new_status == 'CANCELLED' else 'CHANGED'
+        cursor.execute("INSERT INTO dbo.booking_events (pnr_code, event_type) VALUES (?, ?)", pnr_code, event_type)
+        
+        conn.commit()
+        conn.close()
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
 @app.route('/api/recent')
 def recent_pnrs():
     """Trả về 20 PNR gần nhất."""

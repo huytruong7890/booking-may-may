@@ -112,19 +112,16 @@
       "steppedLine": false,
       "targets": [
         {
-          "expr": "max (sum by (kubernetes_pod_name) (kafka_minion_topic_partition_message_count{topic=\"$topic\"}))",
-          "format": "time_series",
-          "instant": false,
-          "intervalFactor": 1,
-          "legendFormat": "Approx Messages",
-          "refId": "A"
+          "expr": "rate(kafka_connect_sink_task_metrics_sink_record_read_rate[1m]) or rate(kafka_connect_source_task_metrics_source_record_write_rate[1m])",
+          "refId": "A",
+          "legendFormat": "{{connector}}"
         }
       ],
       "thresholds": [],
       "timeFrom": null,
       "timeRegions": [],
       "timeShift": null,
-      "title": "Kafka Connect Dashboard",
+      "title": "Throughput (Records/sec)",
       "tooltip": {
         "shared": true,
         "sort": 0,
@@ -222,16 +219,14 @@
       "tableColumn": "Value",
       "targets": [
         {
-          "expr": "kafka_minion_topic_partition_count{topic=\"$topic\"}",
-          "format": "table",
-          "intervalFactor": 1,
+          "expr": "up{job=\"kafka-connect\"}",
           "refId": "A"
         }
       ],
       "thresholds": "",
       "timeFrom": null,
       "timeShift": null,
-      "title": "Kafka Connect Dashboard",
+      "title": "Connector Status",
       "type": "singlestat",
       "valueFontSize": "80%",
       "valueMaps": [
@@ -241,7 +236,7 @@
           "value": "null"
         }
       ],
-      "valueName": "avg"
+      "valueName": "current"
     },
     {
       "cacheTimeout": null,
@@ -304,16 +299,14 @@
       "tableColumn": "cleanup_policy",
       "targets": [
         {
-          "expr": "kafka_minion_topic_partition_count{topic=\"$topic\"}",
-          "format": "table",
-          "intervalFactor": 1,
+          "expr": "sum(rate(kafka_connect_task_error_metrics_total_errors_logged[1m]))",
           "refId": "A"
         }
       ],
       "thresholds": "",
       "timeFrom": null,
       "timeShift": null,
-      "title": "Kafka Connect Dashboard",
+      "title": "Error Rate",
       "type": "singlestat",
       "valueFontSize": "80%",
       "valueMaps": [
@@ -323,7 +316,7 @@
           "value": "null"
         }
       ],
-      "valueName": "avg"
+      "valueName": "current"
     },
     {
       "columns": [],
@@ -400,16 +393,15 @@
       ],
       "targets": [
         {
-          "expr": "avg by (group, topic) (kafka_minion_group_topic_lag{topic=\"$topic\"})",
+          "expr": "max by (client_id) (kafka_consumer_records_lag_max)",
           "format": "table",
           "instant": true,
-          "intervalFactor": 1,
           "refId": "A"
         }
       ],
       "timeFrom": null,
       "timeShift": null,
-      "title": "Kafka Connect Dashboard",
+      "title": "Consumer Lag",
       "transform": "table",
       "type": "table"
     },
